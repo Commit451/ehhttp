@@ -5,6 +5,9 @@ on:
     tags:
       - '*'
 
+permissions:
+  contents: read
+
 env:
   RELEASE_SIGNING_ENABLED: true
 
@@ -15,20 +18,31 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Configure JDK
-        uses: actions/setup-java@v4
+      - name: Configure consumer JDK
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: 'zulu'
-          java-version: '17'
+          java-version: '11'
+
+      - name: Configure Gradle JDK
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: 'zulu'
+          java-version: '25'
           cache: gradle
 
       - name: Set version
         run: sed -i "s/VERSION_NAME=0.0.1/VERSION_NAME=$GITHUB_REF_NAME/" gradle.properties
 
       - name: Release to Maven Central
-        run: ./gradlew publishAndReleaseToMavenCentral --no-configuration-cache
+        run: >-
+          ./gradlew publishAndReleaseToMavenCentral --no-configuration-cache
+          --no-daemon --max-workers=2 --warning-mode=all
+          -Dorg.gradle.java.installations.paths="$JAVA_HOME_11_X64,$JAVA_HOME"
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
